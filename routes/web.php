@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ServiceRequestController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -25,3 +26,14 @@ Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name(
 
 Route::get('/reset-password', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+
+// Protected Service Request Routes
+Route::middleware('auth')->group(function () {
+    Route::get('/requests/create', [ServiceRequestController::class, 'create'])->name('requests.create');
+    Route::post('/requests', [ServiceRequestController::class, 'store'])->name('requests.store');
+    Route::get('/requests/{id}', [ServiceRequestController::class, 'show'])->name('requests.show');
+
+// NEW: Hire Mechanic Route
+    Route::post('/requests/{id}/hire', [ServiceRequestController::class, 'hire'])->name('requests.hire');
+});
+
