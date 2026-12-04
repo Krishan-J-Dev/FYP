@@ -27,6 +27,16 @@
                 </div>
             @endif
 
+            @if ($errors->any())
+                <div class="alert alert-danger mb-4">
+                    <ul class="mb-0">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
             <!-- Request Details Card -->
             <div class="card shadow-sm border-0 mb-4">
                 <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
@@ -73,7 +83,7 @@
                 </div>
             </div>
 
-            <!-- Nearby Mechanics / Hired Mechanic Section -->
+            <!-- Nearby Providers / Hired Provider Section -->
             <div class="card shadow-sm border-0">
                 <div class="card-body p-4">
                     <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
@@ -106,7 +116,12 @@
                             <div class="d-flex justify-content-between align-items-center flex-wrap">
                                 <div>
                                     <span class="badge bg-success text-uppercase mb-2">Hired Provider</span>
-                                    <h5 class="fw-bold mb-1">{{ $serviceRequest->provider->full_name }}</h5>
+                                    <h5 class="fw-bold mb-1">
+                                        {{ $serviceRequest->mechanic ? $serviceRequest->mechanic->name : ($serviceRequest->towService ? $serviceRequest->towService->company_name : $serviceRequest->provider->full_name) }}
+                                    </h5>
+                                    @if($serviceRequest->mechanic && $serviceRequest->mechanic->specialization)
+                                        <p class="mb-1 text-dark"><strong>Specialization:</strong> {{ $serviceRequest->mechanic->specialization }}</p>
+                                    @endif
                                     <p class="text-muted mb-2">
                                         📞 Phone: <strong>{{ $serviceRequest->provider->phone }}</strong><br>
                                         ✉️ Email: {{ $serviceRequest->provider->email }}
@@ -114,7 +129,7 @@
                                 </div>
                                 <div>
                                     <a href="tel:{{ $serviceRequest->provider->phone }}" class="btn btn-success fw-bold px-4 py-2">
-                                        📞 Call {{ $serviceRequest->provider->full_name }}
+                                        📞 Call Provider
                                     </a>
                                 </div>
                             </div>
@@ -122,30 +137,49 @@
 
                     <!-- IF NO PROVIDER HIRED YET -->
                     @else
-                        @if(count($nearbyMechanics) > 0)
+                        @if(count($nearbyProviders) > 0)
                             <div class="row g-3">
-                                @foreach($nearbyMechanics as $mechanic)
+                                @foreach($nearbyProviders as $provider)
+                                    @php
+                                        $isMechanic = $serviceRequest->service_type === 'mechanic';
+                                        $displayName = $isMechanic ? $provider->name : $provider->company_name;
+                                    @endphp
                                     <div class="col-md-6">
                                         <div class="card border border-light-subtle shadow-sm h-100">
-                                            <div class="card-body">
-                                                <div class="d-flex justify-content-between align-items-start mb-2">
-                                                    <div>
-                                                        <h6 class="fw-bold mb-1">{{ $mechanic->full_name }}</h6>
-                                                        <span class="badge {{ $mechanic->user_type == 'mechanic' ? 'bg-primary' : 'bg-warning text-dark' }} text-capitalize">
-                                                            {{ str_replace('_', ' ', $mechanic->user_type) }}
+                                            <div class="card-body d-flex flex-column justify-content-between">
+                                                <div>
+                                                    <div class="d-flex justify-content-between align-items-start mb-2">
+                                                        <div>
+                                                            <h6 class="fw-bold mb-1">{{ $displayName }}</h6>
+                                                            <span class="badge {{ $isMechanic ? 'bg-primary' : 'bg-warning text-dark' }} text-capitalize">
+                                                                {{ str_replace('_', ' ', $serviceRequest->service_type) }}
+                                                            </span>
+                                                            <span class="badge bg-secondary">⭐ {{ number_format($provider->rating, 1) }}</span>
+                                                        </div>
+                                                        <span class="badge bg-success">
+                                                            {{ number_format($provider->distance, 1) }} KM away
                                                         </span>
                                                     </div>
-                                                    <span class="badge bg-success">
-                                                        {{ number_format($mechanic->distance, 1) }} KM away
-                                                    </span>
+
+                                                    @if($provider->location)
+                                                        <p class="small text-muted mb-1">📍 <strong>Area:</strong> {{ $provider->location }}</p>
+                                                    @endif
+
+                                                    @if($isMechanic && $provider->specialization)
+                                                        <p class="small text-dark mb-2">🔧 <strong>Skills:</strong> {{ $provider->specialization }}</p>
+                                                    @endif
                                                 </div>
 
                                                 <!-- Hire Form Button -->
                                                 <form action="{{ route('requests.hire', $serviceRequest->request_id) }}" method="POST" class="mt-3">
                                                     @csrf
-                                                    <input type="hidden" name="provider_id" value="{{ $mechanic->user_id }}">
+                                                    @if($isMechanic)
+                                                        <input type="hidden" name="mechanic_id" value="{{ $provider->mechanic_id }}">
+                                                    @else
+                                                        <input type="hidden" name="tow_id" value="{{ $provider->tow_id }}">
+                                                    @endif
                                                     <button type="submit" class="btn btn-primary w-100 fw-bold">
-                                                        🤝 Hire {{ $mechanic->full_name }}
+                                                        🤝 Hire {{ $displayName }}
                                                     </button>
                                                 </form>
                                             </div>
@@ -156,7 +190,7 @@
                         @else
                             <div class="alert alert-warning text-center py-4 mb-0">
                                 <h5>No service providers found within {{ $radius }} KM radius.</h5>
-                                <p class="mb-0">Try increasing the search radius using the dropdown menu above.</p>
+                                <p class="mb-0">Try increasing the search radius using the dropdown menu above (or ensure providers have set their workshop location in their dashboard).</p>
                             </div>
                         @endif
                     @endif
@@ -164,9 +198,56 @@
                 </div>
             </div>
 
+            <!-- REVIEW & RATING SECTION (Visible Only When Status is Completed) -->
+            @if ($serviceRequest->status === 'completed' && Auth::id() === $serviceRequest->user_id)
+                <div class="card border-0 shadow-sm mt-4">
+                    <div class="card-header bg-warning text-dark py-3">
+                        <h5 class="fw-bold mb-0">⭐ Service Rating & Review</h5>
+                    </div>
+                    <div class="card-body p-4">
+                        @if ($serviceRequest->review)
+                            <div class="bg-light p-3 rounded border">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="fw-bold text-dark">Your Submitted Rating:</span>
+                                    <span class="badge bg-warning text-dark fs-6">
+                                        {{ str_repeat('⭐', $serviceRequest->review->rating) }} ({{ $serviceRequest->review->rating }}/5)
+                                    </span>
+                                </div>
+                                @if ($serviceRequest->review->comment)
+                                    <p class="mb-0 text-muted fst-italic">"{{ $serviceRequest->review->comment }}"</p>
+                                @endif
+                            </div>
+                        @else
+                            <form action="{{ route('reviews.store', $serviceRequest->request_id) }}" method="POST">
+                                @csrf
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">How was your experience with this service provider?</label>
+                                    <select name="rating" class="form-select fw-semibold" required>
+                                        <option value="">-- Select Star Rating --</option>
+                                        <option value="5">⭐⭐⭐⭐⭐ (5 - Excellent)</option>
+                                        <option value="4">⭐⭐⭐⭐ (4 - Good)</option>
+                                        <option value="3">⭐⭐⭐ (3 - Average)</option>
+                                        <option value="2">⭐⭐ (2 - Poor)</option>
+                                        <option value="1">⭐ (1 - Very Bad)</option>
+                                    </select>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label fw-semibold">Feedback / Comment (Optional)</label>
+                                    <textarea name="comment" class="form-control" rows="2" placeholder="Share your experience about response time, service quality..."></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-warning fw-bold text-dark px-4">
+                                    Submit Rating & Review
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            @endif
+
         </div>
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

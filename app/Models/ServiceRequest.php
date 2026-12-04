@@ -14,6 +14,8 @@ class ServiceRequest extends Model
     protected $fillable = [
         'user_id',
         'provider_id',
+        'mechanic_id',
+        'tow_id',
         'vehicle_type',
         'vehicle_brand_model',
         'service_type',
@@ -25,15 +27,33 @@ class ServiceRequest extends Model
         'status',
     ];
 
-    // Relationship: Request belongs to a Driver
+    // Relationship to the Driver
     public function driver()
     {
         return $this->belongsTo(User::class, 'user_id', 'user_id');
     }
 
-    // Relationship: Request belongs to an assigned Provider
+    // Relationship to the Master Provider User Account
     public function provider()
     {
         return $this->belongsTo(User::class, 'provider_id', 'user_id');
+    }
+
+    // Relationship to Mechanic Table (ER Diagram)
+    public function mechanic()
+    {
+        return $this->belongsTo(Mechanic::class, 'mechanic_id', 'mechanic_id');
+    }
+
+    // Relationship to TowService Table (ER Diagram)
+    public function towService()
+    {
+        return $this->belongsTo(TowService::class, 'tow_id', 'tow_id');
+    }
+
+    // Relationship to Review (One-to-One: One request gets one review)
+    public function review()
+    {
+        return $this->hasOne(Review::class, 'request_id', 'request_id');
     }
 }

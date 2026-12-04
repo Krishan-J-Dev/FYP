@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\ServiceRequest;
 use App\Models\User;
+use App\Models\Mechanic;
+use App\Models\TowService;
 use App\Mail\ServiceRequestAssignedMail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -55,39 +57,45 @@ class ServiceRequestController extends Controller
             ->with('success', 'Breakdown service request submitted successfully! Searching for nearby service providers.');
     }
 
-    // 3. Show Details of a Single Request and Filtered Nearby Providers
+    // 3. Show Details of a Single Request and Filtered Nearby Providers from Normalized Tables
     public function show(Request $request, $id)
     {
-        $serviceRequest = ServiceRequest::with(['driver', 'provider'])->findOrFail($id);
+        $serviceRequest = ServiceRequest::with(['driver', 'provider', 'mechanic', 'towService'])->findOrFail($id);
 
-        // Security check
+        // Security check: Only Driver or Assigned Provider can view
         if ($serviceRequest->user_id !== Auth::id() && $serviceRequest->provider_id !== Auth::id()) {
             abort(403, 'Unauthorized action.');
         }
 
         // Selected Radius in KM from dropdown (Default: 10 KM)
         $radius = (int) $request->get('radius', 10);
-
         $latitude = $serviceRequest->latitude;
         $longitude = $serviceRequest->longitude;
 
-        $nearbyMechanics = [];
+        $nearbyProviders = collect();
 
         if ($latitude && $longitude) {
-            // Filter users strictly by the requested service_type (mechanic OR tow_service)
-            $nearbyMechanics = User::where('user_type', $serviceRequest->service_type)
-                ->whereNotNull('latitude')
-                ->whereNotNull('longitude')
-                ->selectRaw("*, ( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) ) AS distance", [$latitude, $longitude, $latitude])
-                ->having("distance", "<=", $radius)
-                ->orderBy("distance", "asc")
-                ->get();
+            if ($serviceRequest->service_type === 'mechanic') {
+                $nearbyProviders = Mechanic::whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->selectRaw("*, ( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) ) AS distance", [$latitude, $longitude, $latitude])
+                    ->having("distance", "<=", $radius)
+                    ->orderBy("distance", "asc")
+                    ->get();
+            } elseif ($serviceRequest->service_type === 'tow_service') {
+                $nearbyProviders = TowService::whereNotNull('latitude')
+                    ->whereNotNull('longitude')
+                    ->selectRaw("*, ( 6371 * acos( cos( radians(?) ) * cos( radians( latitude ) ) * cos( radians( longitude ) - radians(?) ) + sin( radians(?) ) * sin( radians( latitude ) ) ) ) AS distance", [$latitude, $longitude, $latitude])
+                    ->having("distance", "<=", $radius)
+                    ->orderBy("distance", "asc")
+                    ->get();
+            }
         }
 
-        return view('requests.show', compact('serviceRequest', 'nearbyMechanics', 'radius'));
+        return view('requests.show', compact('serviceRequest', 'nearbyProviders', 'radius'));
     }
 
-    // 4. Hire a specific provider and send Email
+    // 4. Hire a specific provider (Mechanic or Tow Service) and send Email
     public function hire(Request $request, $id)
     {
         $serviceRequest = ServiceRequest::findOrFail($id);
@@ -97,26 +105,49 @@ class ServiceRequestController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $request->validate([
-            'provider_id' => 'required|exists:users,user_id',
-        ]);
+        if ($serviceRequest->service_type === 'mechanic') {
+            $request->validate([
+                'mechanic_id' => 'required|exists:mechanics,mechanic_id',
+            ]);
 
-        $provider = User::findOrFail($request->provider_id);
+            $mechanic = Mechanic::findOrFail($request->mechanic_id);
+            $providerUser = User::findOrFail($mechanic->user_id);
 
-        // Assign Provider and update status
-        $serviceRequest->update([
-            'provider_id' => $provider->user_id,
-            'status'      => 'accepted',
-        ]);
+            $serviceRequest->update([
+                'provider_id' => $providerUser->user_id,
+                'mechanic_id' => $mechanic->mechanic_id,
+                'status'      => 'accepted',
+            ]);
 
-        // Send Email to the hired mechanic
+            $providerName = $mechanic->name;
+            $providerEmail = $mechanic->email;
+
+        } else {
+            $request->validate([
+                'tow_id' => 'required|exists:tow_services,tow_id',
+            ]);
+
+            $towService = TowService::findOrFail($request->tow_id);
+            $providerUser = User::findOrFail($towService->user_id);
+
+            $serviceRequest->update([
+                'provider_id' => $providerUser->user_id,
+                'tow_id'      => $towService->tow_id,
+                'status'      => 'accepted',
+            ]);
+
+            $providerName = $towService->company_name;
+            $providerEmail = $towService->email;
+        }
+
+        // Send Email to the hired provider
         try {
-            Mail::to($provider->email)->send(new ServiceRequestAssignedMail($serviceRequest));
+            Mail::to($providerEmail)->send(new ServiceRequestAssignedMail($serviceRequest));
         } catch (\Exception $e) {
-            // Continue even if local mail server is not configured
+            // Continue even if mail server fails
         }
 
         return redirect()->route('requests.show', $serviceRequest->request_id)
-            ->with('success', 'You have successfully hired ' . $provider->full_name . '! Details sent to their email.');
+            ->with('success', 'You have successfully hired ' . $providerName . '! Details sent to their email.');
     }
 }
