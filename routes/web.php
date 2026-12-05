@@ -6,6 +6,7 @@ use App\Http\Controllers\ServiceRequestController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\TroubleshootController;
+use App\Http\Controllers\ChatbotController;
 
 Route::middleware(['auth'])->group(function () {
 
@@ -28,7 +29,7 @@ Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
 
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 
-// Password Reset Routes
+
 Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
 Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
 
@@ -47,7 +48,6 @@ Route::middleware('auth')->group(function () {
 
     Route::post('/requests/{id}/review', [ReviewController::class, 'store'])->name('reviews.store');
 
-// NEW: Hire Mechanic Route
     Route::post('/requests/{id}/hire', [ServiceRequestController::class, 'hire'])->name('requests.hire');
 
     Route::post('/requests/{id}/cancel', [DashboardController::class, 'cancelRequest'])->name('requests.cancel');
@@ -60,5 +60,9 @@ Route::middleware('auth')->group(function () {
     Route::delete('/admin/troubleshoot/{id}', [DashboardController::class, 'deleteTroubleshootGuide'])->name('admin.troubleshoot.delete');
 
     Route::get('/troubleshoot', [TroubleshootController::class, 'index'])->name('troubleshoot.index');
+
+    Route::get('/chatbot', [ChatbotController::class, 'index'])->name('chatbot.index');
+    Route::post('/chatbot/ask', [ChatbotController::class, 'sendMessage'])->name('chatbot.ask');
+    Route::post('/chatbot/reset', [ChatbotController::class, 'resetChat'])->name('chatbot.reset');
 });
 

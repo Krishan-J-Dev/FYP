@@ -140,6 +140,14 @@
         @endforelse
     </div>
 
+    <div class="card-footer bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <a href="{{ route('chatbot.index', ['guide_id' => $guide->guide_id]) }}" class="btn btn-outline-primary btn-sm fw-semibold">
+            <i class="bi bi-robot me-1"></i> Ask AI to Verify Steps
+        </a>
+        <a href="{{ route('requests.create') }}" class="btn btn-outline-danger btn-sm fw-bold">Call Nearby Mechanic →
+        </a>
+    </div>
+
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

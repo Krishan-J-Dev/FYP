@@ -442,7 +442,7 @@
                                     <p class="text-muted small mb-3">
                                         Describe dashboard warning lights or strange vehicle noises for instant AI troubleshooting.
                                     </p>
-                                    <span class="btn btn-info text-dark btn-sm fw-bold">Ask AI Assistant →</span>
+                                    <span class="btn btn-info text-dark btn-sm fw-bold">Start AI Diagnosis →</span>
                                 </div>
                                 <div class="text-center ps-3">
                                     <i class="bi bi-robot text-info" style="font-size: 5rem;"></i>
