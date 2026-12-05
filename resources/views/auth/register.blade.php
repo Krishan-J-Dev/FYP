@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ta">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Register - BreakdownHelp</title>
-    <!-- Bootstrap 5 CSS CDN -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <!-- Google reCAPTCHA JS Script -->
+    <!-- Bootstrap Icons for Password Eye Toggle -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
     <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 </head>
 <body class="bg-light">
@@ -19,7 +19,6 @@
                     <h3 class="text-center mb-2 fw-bold">Create Account</h3>
                     <p class="text-center text-muted mb-4">Join BreakdownHelp community today</p>
 
-                    <!-- show error message -->
                     @if ($errors->any())
                         <div class="alert alert-danger">
                             <ul class="mb-0">
@@ -31,11 +30,10 @@
                     @endif
 
                     <form action="{{ route('register.post') }}" method="POST">
-                        <!-- 2. CSRF Token -->
                         @csrf
 
                         <div class="mb-3">
-                            <label class="form-label">Full Name</label>
+                            <label class="form-label">Full Name / Company Name</label>
                             <input type="text" name="full_name" class="form-control" value="{{ old('full_name') }}" required>
                         </div>
 
@@ -46,7 +44,7 @@
 
                         <div class="mb-3">
                             <label class="form-label">Phone Number</label>
-                            <input type="text" name="phone" class="form-control" value="{{ old('phone') }}" placeholder="+94 7X XXX XXXX" required>
+                            <input type="text" name="phone" class="form-control" value="{{ old('phone') }}" placeholder="07XXXXXXXX" required>
                         </div>
 
                         <div class="mb-3">
@@ -58,17 +56,28 @@
                             </select>
                         </div>
 
+                        <!-- Password with Eye Icon -->
                         <div class="mb-3">
                             <label class="form-label">Password</label>
-                            <input type="password" name="password" class="form-control" required>
+                            <div class="input-group">
+                                <input type="password" name="password" id="password" class="form-control" required>
+                                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('password', 'eyeIcon1')" tabindex="-1">
+                                    <i class="bi bi-eye" id="eyeIcon1"></i>
+                                </button>
+                            </div>
                         </div>
 
+                        <!-- Confirm Password with Eye Icon -->
                         <div class="mb-3">
                             <label class="form-label">Confirm Password</label>
-                            <input type="password" name="password_confirmation" class="form-control" required>
+                            <div class="input-group">
+                                <input type="password" name="password_confirmation" id="password_confirmation" class="form-control" required>
+                                <button class="btn btn-outline-secondary" type="button" onclick="togglePassword('password_confirmation', 'eyeIcon2')" tabindex="-1">
+                                    <i class="bi bi-eye" id="eyeIcon2"></i>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- 3. Google reCAPTCHA Widget -->
                         <div class="mb-3 d-flex justify-content-center">
                             <div class="g-recaptcha" data-sitekey="{{ env('NOCAPTCHA_SITEKEY') }}"></div>
                         </div>
@@ -84,6 +93,23 @@
         </div>
     </div>
 </div>
+
+<script>
+    function togglePassword(inputId, iconId) {
+        const input = document.getElementById(inputId);
+        const icon = document.getElementById(iconId);
+
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('bi-eye');
+            icon.classList.add('bi-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('bi-eye-slash');
+            icon.classList.add('bi-eye');
+        }
+    }
+</script>
 
 </body>
 </html>

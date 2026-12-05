@@ -51,4 +51,12 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    // Relationship: User has many service requests as a driver
+    public function serviceRequests()
+    {
+        return $this->hasMany(ServiceRequest::class, 'user_id', 'user_id');
+    }
 }
+
+
